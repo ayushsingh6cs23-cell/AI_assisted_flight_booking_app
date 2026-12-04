@@ -6,6 +6,8 @@
  */
 import { getDb, transaction, type BookingRow, type TravellerRow, type UserRow, type WalletTxnRow } from "./db";
 import { getFlightById, hashString, type Flight } from "./flights";
+import { arrivalDate, departureDate } from "./tracking";
+export { arrivalDate, departureDate };
 import { getAirport, isDomestic } from "./data/airports";
 import { CASHBACK_RATE, fareBreakdown } from "./pricing";
 import { isOutflow } from "./seed";
@@ -32,17 +34,9 @@ export function isInternational(f: Pick<Flight, "from" | "to">) {
   return !isDomestic(getAirport(f.from)!) || !isDomestic(getAirport(f.to)!);
 }
 
-/** Local Date of departure (flight times are treated as local time). */
-export function departureDate(f: Flight) {
-  const [y, m, d] = f.date.split("-").map(Number);
-  return new Date(y, m - 1, d, Math.floor(f.departMin / 60), f.departMin % 60);
-}
 /** Online booking closes 30 minutes before departure. */
 export function bookingOpen(f: Flight) {
   return departureDate(f).getTime() >= Date.now() + 30 * 60_000;
-}
-export function arrivalDate(f: Flight) {
-  return new Date(departureDate(f).getTime() + f.durationMin * 60_000);
 }
 
 export function takenSeats(flightId: string, excludeBookingId?: string) {

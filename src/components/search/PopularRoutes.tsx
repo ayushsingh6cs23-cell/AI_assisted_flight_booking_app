@@ -5,20 +5,12 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Plane } from "lucide-react";
 import { generateFlights } from "@/lib/flights";
 import { getAirport } from "@/lib/data/airports";
+import { POPULAR_ROUTES } from "@/lib/data/routes";
 import { addDays, durationLabel, inr, todayISO } from "@/lib/format";
 import { buildSearchUrl } from "@/lib/urls";
 import { Skeleton } from "@/components/ui/primitives";
 
-const ROUTES: Array<[string, string, string]> = [
-  ["DEL", "BOM", "#0770E3"],
-  ["BOM", "GOI", "#00A698"],
-  ["BLR", "DEL", "#FF690F"],
-  ["DEL", "SXR", "#05203C"],
-  ["MAA", "COK", "#FEBB02"],
-  ["BOM", "DXB", "#E5484D"],
-  ["HYD", "BLR", "#0b3260"],
-  ["DEL", "SIN", "#00A698"],
-];
+const ROUTES = POPULAR_ROUTES;
 
 type Card = { from: string; to: string; color: string; minPrice: number; fastest: number; nonstop: number; date: string };
 

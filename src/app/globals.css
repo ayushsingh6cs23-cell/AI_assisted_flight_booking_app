@@ -117,3 +117,34 @@ input[type="radio"] {
     margin-bottom: 8mm;
   }
 }
+
+/* Tracking map: navy grid shows under the tiles (and instead of them offline) */
+.track-map .leaflet-container {
+  font-family: var(--font-mono);
+  background-color: #05203c;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+/* glide between 1-second updates; no transition while Leaflet is zooming */
+.plane-icon {
+  background: transparent;
+  border: 0;
+  transition: transform 1s linear;
+}
+.leaflet-zoom-anim .plane-icon {
+  transition: none;
+}
+.port-label {
+  border-radius: 8px;
+  border: 1px solid #e6e8ec;
+  box-shadow: 0 2px 8px rgb(5 32 60 / 0.12);
+  color: #05203c;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 2px 6px;
+}
+.port-label::before {
+  display: none;
+}

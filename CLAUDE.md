@@ -62,7 +62,7 @@ The demo is ~10 hours after the start, with about 4 hours of build time. Priorit
 ## Implementation notes (kept up to date)
 @AGENTS.md (Next.js 16.5: read node_modules/next/dist/docs before using unfamiliar APIs)
 
-Status: PHASE 1 DONE. PHASE 2 DONE (booking, autofill, wallet payment, trips and boarding pass, cancel and refund). PHASE 3 DONE (wallet page, ledger, spend chart, cashback reversal).
+Status: PHASE 1 DONE. PHASE 2 DONE (booking, autofill, wallet payment, trips and boarding pass, cancel and refund). PHASE 3 DONE (wallet page, ledger, spend chart, cashback reversal). PHASE 4 DONE (tracking).
 
 Decisions that differ from the brief (and why):
 - **DB = Node's built-in `node:sqlite`**, not Prisma or better-sqlite3. Prisma's install hung for more than 10 minutes, and better-sqlite3 crashed Turbopack on Windows ("failed to create junction point"). `node:sqlite` needs no native module, and every machine with Node 24 can run it. It logs an ExperimentalWarning, which is harmless.
@@ -82,7 +82,7 @@ Key modules:
 - Money is stored as integer rupees. Wallet balance is `users.wallet_balance`; each wallet_transactions row stores balance_after and an optional booking_id.
 - Client session: `SessionProvider`/`useSession()`. After any wallet change, dispatch `window.dispatchEvent(new Event(WALLET_EVENT))` so the navbar balance chip refreshes.
 - APIs: /api/auth/{login,signup,logout,me}, /api/flights/search, /api/flights/[id], /api/airports.
-- Placeholders (ComingSoon) remain for /track and /profile.
+- Placeholder (ComingSoon) remains for /profile.
 
 Phase 2 modules:
 - `src/lib/autofill.ts` (client): **the agent's form-filling API**. `fillBookingForm({travellerIndex, fields, contact?, travellerId?, speedMs?})` returns Promise<{ok, filled, reason?}>. Also `fillFromTraveller(i, savedTraveller, {withContact})`, `travellerToFields`, `cancelAutofill`, `isBookingFormOpen()` and the hook `useAutofillStore()` → {filling, activeKey, fill, cancel}. Requests made before the form mounts are queued for 20s. The form registers itself with `registerBookingForm(adapter)`. Field DOM ids come from `passengerFieldId(i, f)`/`contactFieldId(f)`. Hidden fields (passport on domestic flights) are skipped.
@@ -102,3 +102,10 @@ Phase 3 (wallet):
 - UI: `components/wallet/WalletClient.tsx` (balance card, quick +₹500/1000/5000 chips, stats, ledger filters All/Added/Spent/Refunds/Cashback, PNR chips → /trips/[pnr]); `SpendChart.tsx` (plain SVG, coral = spent, sky = refunded; palette validated with the dataviz script; hover tooltip). `AddMoneyDialog` (the one gateway, also used by the booking shortfall box) takes `initialAmount`, shows a UPI QR, formats card fields, has a 1.5s processing step and a tick animation.
 - Ledger colours: CREDIT mint, DEBIT coral, REFUND sky, CASHBACK yellow, CASHBACK_REVERSAL muted yellow with "−".
 - Balance sync: dispatch WALLET_EVENT after any change. SessionProvider re-fetches /api/auth/me and broadcasts to other tabs (BroadcastChannel "skymate-wallet"), and also refreshes when the tab becomes visible. WalletClient reloads its ledger on WALLET_EVENT.
+
+Phase 4 (tracking):
+- **`src/lib/tracking.ts` is the single source of truth** (pure, client and server): `getFlightStatus(flight, nowMs, {delayMin?})` → {phase SCHEDULED|CHECKIN_OPEN(−3h)|BOARDING(−45m)|DEPARTED(first 8 min)|IN_AIR|LAYOVER|LANDED, label, detail, airborne, delayMin, scheduled/estimated departure and arrival (epoch ms), minutesToDeparture/Arrival, progress 0..1, position [lat,lng], pathIndex, heading, altitudeFt, speedKmh, distanceKm{covered,remaining,total}}. Other exports: `delayFor` (deterministic, ~35% of flights 5–25 min late), `routePath` (great circle, 100 points per leg, via the hub for 1-stop flights), `demoNow(flight, startedAt, realNow)` (starts at 30% of the trip at 60×, skipping a layover so the plane is airborne), `findFlightByNumberNear`, `findLiveFlights`, `formatDuration`. departureDate/arrivalDate live here (re-exported by bookings.ts).
+- Routes: `src/lib/data/routes.ts` holds POPULAR_ROUTES (the landing page) and TRACKING_ROUTES (popular + long-haul, so 4 flights are live at every hour).
+- APIs: GET /api/track?q=<PNR|flight no>[&date=] → {kind: booking|flight, flight, origin, destination, via, booking?, status}. On a miss: 404 {error, needsLogin, suggestions[]}. GET /api/track/live → {flights[{flight, origin, destination}]}.
+- UI: `components/track/TrackClient.tsx` (search, recent-booking chips, 1s clock, side panel, demo switch, Live-right-now cards) and `TrackMap.tsx` (react-leaflet, loaded via next/dynamic ssr:false; solid sky = travelled, dashed grey = remaining; the plane divIcon is rotated in place with a CSS transition; tile errors show an "Offline map" badge over a navy grid background). `StatusPill`/`DelayChip` and `TripTrackWidget` (on upcoming /trips cards).
+- URLs: /track?pnr=XXXXXX or /track?flight=AI%209000&date=YYYY-MM-DD. Cancelled bookings show a cancelled panel with a grey dashed route and no plane.
