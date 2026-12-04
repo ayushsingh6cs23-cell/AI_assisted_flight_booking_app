@@ -7,7 +7,7 @@ import { AlertTriangle, Moon, PlaneTakeoff, SearchX, SlidersHorizontal, Sparkles
 import type { Flight, FlightBadge } from "@/lib/flights";
 import type { Airport } from "@/lib/data/airports";
 import { getAirline } from "@/lib/data/airlines";
-import { cabinLabel, durationLabel, inr, prettyDate, type Cabin } from "@/lib/format";
+import { cabinLabel, durationLabel, inr, prettyDate, todayISO, type Cabin } from "@/lib/format";
 import { FlightCard, FlightCardSkeleton } from "./FlightCard";
 import { buildSearchUrl } from "@/lib/urls";
 import { AirlineLogo, EmptyState } from "@/components/ui/primitives";
@@ -232,8 +232,8 @@ export function SearchResults({ query }: { query: SearchQuery }) {
       <div className="card mb-5 flex overflow-x-auto p-1.5">
         {(data?.calendar ?? Array.from({ length: 7 }, () => null)).map((d, i) =>
           d ? (
-            d.minPrice === null ? (
-              <div key={d.date} className="min-w-24 flex-1 rounded-xl px-2 py-2 text-center opacity-40">
+            d.minPrice === null || d.date < todayISO() ? (
+              <div key={d.date} aria-disabled className="min-w-24 flex-1 cursor-not-allowed select-none rounded-xl px-2 py-2 text-center opacity-40" title="Past date">
                 <p className="text-xs">{prettyDate(d.date)}</p>
                 <p className="text-xs">—</p>
               </div>
