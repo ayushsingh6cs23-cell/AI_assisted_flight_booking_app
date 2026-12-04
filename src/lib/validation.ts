@@ -20,6 +20,23 @@ export type PassengerField = (typeof PASSENGER_FIELDS)[number];
 export const CONTACT_FIELDS = ["email", "phone"] as const;
 export type ContactField = (typeof CONTACT_FIELDS)[number];
 
+/** Saved traveller → booking-form passenger fields (shared by the autofill store and the agent). */
+export function travellerFields(
+  t: { firstName: string; lastName: string; dob: string; gender: string; email: string; phone: string; passport?: string | null },
+  opts: { includePassport?: boolean } = {}
+): Partial<Record<PassengerField, string>> {
+  const fields: Partial<Record<PassengerField, string>> = {
+    firstName: t.firstName,
+    lastName: t.lastName === "-" ? "" : t.lastName,
+    dob: t.dob,
+    gender: t.gender === "MALE" || t.gender === "FEMALE" || t.gender === "OTHER" ? t.gender : "",
+    email: t.email,
+    phone: t.phone,
+  };
+  if (opts.includePassport !== false && t.passport) fields.passport = t.passport;
+  return fields;
+}
+
 export const emptyPassenger = (): PassengerInput => ({ firstName: "", lastName: "", dob: "", gender: "", email: "", phone: "", passport: "" });
 
 const NAME_RE = /^[A-Za-z][A-Za-z .'-]{0,39}$/;

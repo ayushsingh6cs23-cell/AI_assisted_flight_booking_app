@@ -208,3 +208,40 @@ export const TIME_BUCKETS: Record<TimeOfDay, { label: string; from: number; to: 
   evening: { label: "Evening (18–21)", from: 1080, to: 1260 },
   night: { label: "Night (21–24)", from: 1260, to: 1440 },
 };
+
+// ---------- fuzzy city resolution (used by the agent's tools) ----------
+function levenshtein(a: string, b: string) {
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++)
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return dp[a.length][b.length];
+}
+
+/**
+ * "bombay" → BOM, "Bengaluru" → BLR, "calcutta" → CCU, "goa" → GOI, "DEL" → DEL,
+ * small typos ("banglore", "mumbay") too. Returns undefined when nothing is close.
+ */
+export function resolveCity(input: string | null | undefined): Airport | undefined {
+  const q = (input ?? "").trim().toLowerCase().replace(/\(.*?\)/g, "").replace(/\b(airport|international|city)\b/g, "").trim();
+  if (!q) return undefined;
+  const exact = AIRPORTS.find((a) => a.code.toLowerCase() === q || a.city.toLowerCase() === q || a.aliases?.includes(q) || a.name.toLowerCase() === q);
+  if (exact) return exact;
+  const contained = CITY_TERMS.find(({ term }) => term.length > 3 && (q.includes(term) || (q.length > 3 && term.startsWith(q))));
+  if (contained) return contained.airport;
+  if (q.length < 4) return undefined;
+  let best: { airport: Airport; d: number } | undefined;
+  for (const { term, airport } of CITY_TERMS) {
+    if (term.length < 4) continue;
+    const d = levenshtein(q, term);
+    if (d <= (q.length >= 7 ? 2 : 1) && (!best || d < best.d)) best = { airport, d };
+  }
+  return best?.airport;
+}
+
+/** The word(s) after "to" in a sentence, e.g. "fly me to Narnia" → "narnia" (for friendly errors). */
+export function mentionedDestination(text: string) {
+  const m = /\b(?:to|for|visit)\s+([a-z][a-z .'-]{2,30}?)(?=\s+(?:on|this|next|tomorrow|today|under|below|for|in|at|by|with)\b|[,.!?]|$)/i.exec(text);
+  return m?.[1]?.trim();
+}

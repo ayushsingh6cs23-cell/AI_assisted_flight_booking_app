@@ -8,6 +8,7 @@ import { parseIntent } from "@/lib/intent";
 import { getAirport } from "@/lib/data/airports";
 import { addDays, todayISO } from "@/lib/format";
 import { buildSearchUrl } from "@/lib/urls";
+import { openAgent } from "@/components/agent/agentStore";
 
 const EXAMPLES = [
   "Goa this weekend under ₹5000",
@@ -29,6 +30,15 @@ export function AiPromptBar() {
     return () => clearInterval(t);
   }, []);
 
+  /** Default: hand the prompt to the SkyMate agent panel. */
+  function ask(prompt: string) {
+    const q = prompt.trim();
+    if (!q) return;
+    setText("");
+    openAgent(q);
+  }
+
+  /** Fallback: parse locally and jump straight to the results page. */
   function run(prompt: string) {
     const q = prompt.trim();
     if (!q) return;
@@ -67,7 +77,7 @@ export function AiPromptBar() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          run(text);
+          ask(text);
         }}
         className="flex items-center gap-2 rounded-2xl border border-white/20 bg-white/95 p-2 pl-4 shadow-lift backdrop-blur focus-within:ring-4 focus-within:ring-sky/30"
       >
@@ -90,14 +100,21 @@ export function AiPromptBar() {
             key={ex}
             type="button"
             onClick={() => {
-              setText(ex);
-              run(ex);
+              ask(ex);
             }}
             className="rounded-full border border-white/25 bg-white/10 px-3 py-1 text-xs text-white/90 transition hover:bg-white/20"
           >
             {ex}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => run(text || EXAMPLES[ph])}
+          className="ml-auto px-1 py-1 text-xs text-white/70 underline-offset-2 hover:text-white hover:underline"
+          title="Skip the assistant and open the results page"
+        >
+          or just search →
+        </button>
       </div>
     </div>
   );

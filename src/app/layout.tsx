@@ -3,6 +3,7 @@ import { IBM_Plex_Mono } from "next/font/google";
 import { Toaster } from "sonner";
 import "./globals.css";
 import { SessionProvider } from "@/components/providers/SessionProvider";
+import { AgentPanel } from "@/components/agent/AgentPanel";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Navbar />
           <main className="flex-1">{children}</main>
           <Footer />
+          <AgentPanel />
           <Toaster
             position="top-center"
             richColors

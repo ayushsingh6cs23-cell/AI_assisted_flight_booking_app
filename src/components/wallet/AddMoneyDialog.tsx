@@ -133,7 +133,7 @@ export function AddMoneyDialog({
   return (
     <AnimatePresence>
       {open && (
-        <motion.div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+        <motion.div className="fixed inset-0 z-[1200] flex items-end justify-center sm:items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <button className="absolute inset-0 bg-navy/60 backdrop-blur-[2px]" aria-label="Close" onClick={() => stage === "form" && onClose()} />
           <motion.div
             role="dialog"

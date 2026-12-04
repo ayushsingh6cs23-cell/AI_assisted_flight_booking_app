@@ -16,7 +16,7 @@
  * soon as one registers (e.g. the agent navigates to /book/[id] and fills).
  */
 import { useSyncExternalStore } from "react";
-import { PASSENGER_FIELDS, type ContactField, type PassengerField } from "./validation";
+import { travellerFields, PASSENGER_FIELDS, type ContactField, type PassengerField } from "./validation";
 
 export type FillRequest = {
   /** 0-based passenger index on the booking form */
@@ -168,16 +168,7 @@ export function fillBookingForm(req: FillRequest): Promise<FillResult> {
 }
 
 export function travellerToFields(t: SavedTraveller, opts: { includePassport?: boolean } = {}) {
-  const fields: Partial<Record<PassengerField, string>> = {
-    firstName: t.firstName,
-    lastName: t.lastName === "-" ? "" : t.lastName,
-    dob: t.dob,
-    gender: t.gender === "MALE" || t.gender === "FEMALE" || t.gender === "OTHER" ? t.gender : "",
-    email: t.email,
-    phone: t.phone,
-  };
-  if (opts.includePassport !== false && t.passport) fields.passport = t.passport;
-  return fields;
+  return travellerFields(t, opts);
 }
 
 /** Fill passenger `index` from a saved traveller (and the contact block if asked). */
