@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { generateFlights, type Flight } from "./flights";
 import { addDays, todayISO } from "./format";
 import { newId, newPnr, newTxnRef } from "./ids";
+import { fareBreakdown } from "./pricing";
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS users (
@@ -66,13 +67,7 @@ CREATE INDEX IF NOT EXISTS idx_wallet_user ON wallet_transactions(user_id, creat
 export const DEMO_EMAIL = "demo@skymate.app";
 export const DEMO_PASSWORD = "demo123";
 
-export function fareBreakdown(pricePerPax: number, pax: number) {
-  const base = pricePerPax * pax;
-  const taxes = Math.round(base * 0.12);
-  const convenienceFee = 199 * pax;
-  const total = base + taxes + convenienceFee;
-  return { perPax: pricePerPax, pax, base, taxes, convenienceFee, discount: 0, total };
-}
+export { fareBreakdown };
 
 /** SQLite datetime format, `daysAgo` days before now, at the given hour. */
 function stamp(daysAgo: number, hour: number, minute = 0) {

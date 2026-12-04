@@ -46,7 +46,7 @@ const CODE_CABIN: Record<string, Cabin> = { E: "economy", P: "premium", B: "busi
 const CABIN_MULT: Record<Cabin, number> = { economy: 1, premium: 1.65, business: 3.1, first: 4.8 };
 
 // ---------- seeded PRNG ----------
-function hashString(s: string) {
+export function hashString(s: string) {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);
@@ -55,7 +55,7 @@ function hashString(s: string) {
   return h >>> 0;
 }
 
-function mulberry32(seed: number) {
+export function mulberry32(seed: number) {
   let a = seed;
   return () => {
     a |= 0;

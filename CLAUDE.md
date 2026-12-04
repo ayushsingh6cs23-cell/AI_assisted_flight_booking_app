@@ -62,7 +62,7 @@ The demo is ~10 hours after the start, with about 4 hours of build time. Priorit
 ## Implementation notes (kept up to date)
 @AGENTS.md (Next.js 16.5: read node_modules/next/dist/docs before using unfamiliar APIs)
 
-Status: PHASE 1 DONE.
+Status: PHASE 1 DONE. PHASE 2 DONE (booking, autofill, wallet payment, trips and boarding pass, cancel and refund).
 
 Decisions that differ from the brief (and why):
 - **DB = Node's built-in `node:sqlite`**, not Prisma or better-sqlite3. Prisma's install hung for more than 10 minutes, and better-sqlite3 crashed Turbopack on Windows ("failed to create junction point"). `node:sqlite` needs no native module, and every machine with Node 24 can run it. It logs an ExperimentalWarning, which is harmless.
@@ -82,5 +82,14 @@ Key modules:
 - Money is stored as integer rupees. Wallet balance is `users.wallet_balance`; each wallet_transactions row stores balance_after and an optional booking_id.
 - Client session: `SessionProvider`/`useSession()`. After any wallet change, dispatch `window.dispatchEvent(new Event(WALLET_EVENT))` so the navbar balance chip refreshes.
 - APIs: /api/auth/{login,signup,logout,me}, /api/flights/search, /api/flights/[id], /api/airports.
-- Placeholders (ComingSoon) exist for /trips, /track, /wallet, /profile. /book/[flightId] shows the flight summary only.
+- Placeholders (ComingSoon) remain for /track, /wallet and /profile.
+
+Phase 2 modules:
+- `src/lib/autofill.ts` (client): **the agent's form-filling API**. `fillBookingForm({travellerIndex, fields, contact?, travellerId?, speedMs?})` returns Promise<{ok, filled, reason?}>. Also `fillFromTraveller(i, savedTraveller, {withContact})`, `travellerToFields`, `cancelAutofill`, `isBookingFormOpen()` and the hook `useAutofillStore()` → {filling, activeKey, fill, cancel}. Requests made before the form mounts are queued for 20s. The form registers itself with `registerBookingForm(adapter)`. Field DOM ids come from `passengerFieldId(i, f)`/`contactFieldId(f)`. Hidden fields (passport on domestic flights) are skipped.
+- `/book/[flightId]?pax=N&autofill=<travellerId>[,<id2>]`: the form types itself about 600ms after load. Logged-out users are redirected to /login?next=… with the query preserved.
+- `src/lib/bookings.ts` (server): createBooking (validation, seats, balance re-check, DEBIT + 2% CASHBACK, all in one BEGIN IMMEDIATE transaction), cancelBooking (full REFUND, linked to the booking), topUpWallet, listBookings/getBookingByPnr → `BookingDTO` (display status UPCOMING/COMPLETED/CANCELLED, gate, terminal, boardingTime, linked transactions), listTravellers (primary traveller first), and `ApiError` + `apiErrorResponse`.
+- `src/lib/pricing.ts` (shared): fareBreakdown, cashbackFor. `src/lib/validation.ts` (shared): passenger and contact rules (Indian 10-digit mobile, passport required on international flights). `src/lib/seats.ts` (shared): 20×A–F, deterministic `blockedSeats(flightId)` (about 40% taken) and `autoAssignSeats`.
+- APIs: GET /api/travellers; GET /api/flights/[id]/seats; GET/POST /api/bookings (402 {shortfall}, 409 {seatTaken}, 422 {fieldErrors}); GET /api/bookings/[pnr]; POST /api/bookings/[pnr]/cancel; POST /api/wallet/topup {amount, method: UPI|CARD|NETBANKING, detail}.
+- UI: `components/booking/BookingClient.tsx` (form, seat map, price summary, pay, success overlay → /trips/[pnr]?new=1), `components/wallet/AddMoneyDialog.tsx` (mock gateway, reusable on the wallet page), `components/trips/*` (TripsClient tabs, TicketClient, BoardingPass with QR via `qrcode`). "Download" uses window.print(), and the print CSS in globals.css hides .no-print, header and footer.
+- Testing tip: run a second server with `DATABASE_PATH=data/test.db` so HTTP tests don't touch the demo DB that `npm run dev` is using.
 - Build check: run `npm run build` from PowerShell (the Bash sandbox can't create the junctions Turbopack needs).

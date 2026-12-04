@@ -92,3 +92,28 @@ input[type="checkbox"],
 input[type="radio"] {
   accent-color: var(--color-sky);
 }
+
+/* Print: "Download" on the ticket page uses window.print() */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  header,
+  footer,
+  .no-print,
+  [data-sonner-toaster] {
+    display: none !important;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .boarding-pass {
+    break-inside: avoid;
+    margin-bottom: 8mm;
+  }
+}

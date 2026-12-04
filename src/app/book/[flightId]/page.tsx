@@ -1,56 +1,62 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { ArrowLeft, Hammer } from "lucide-react";
+import { notFound, redirect } from "next/navigation";
+import { Clock } from "lucide-react";
 import { getFlightById } from "@/lib/flights";
-import { getAirport } from "@/lib/data/airports";
-import { cabinLabel, durationLabel, inr, prettyDate } from "@/lib/format";
-import { AirlineLogo } from "@/components/ui/primitives";
+import { getSessionUser } from "@/lib/auth";
+import { bookingOpen, isInternational, listTravellers, travellerDTO } from "@/lib/bookings";
 import { buildSearchUrl } from "@/lib/urls";
+import { BookingClient } from "@/components/booking/BookingClient";
+import { EmptyState } from "@/components/ui/primitives";
 
 export const metadata: Metadata = { title: "Book flight" };
 
-// Phase 1: flight summary only. The passenger form, autofill, seat map and
-// wallet payment are added in Phase 2.
+const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+
+/**
+ * /book/[flightId]?pax=2&autofill=<travellerId>[,<travellerId>]
+ * `autofill` makes the form type itself on load (used by the AI agent).
+ */
 export default async function BookPage(props: PageProps<"/book/[flightId]">) {
   const { flightId } = await props.params;
   const sp = await props.searchParams;
-  const pax = Math.min(9, Math.max(1, Number(sp.pax) || 1));
-  const f = getFlightById(flightId);
-  if (!f) notFound();
-  const from = getAirport(f.from)!;
-  const to = getAirport(f.to)!;
+  const flight = getFlightById(flightId);
+  if (!flight) notFound();
+
+  const pax = Math.min(9, Math.max(1, Number(first(sp.pax)) || 1));
+  const autofill = first(sp.autofill);
+
+  const user = await getSessionUser();
+  if (!user) {
+    const qs = new URLSearchParams({ pax: String(pax) });
+    if (autofill) qs.set("autofill", autofill);
+    redirect(`/login?next=${encodeURIComponent(`/book/${flightId}?${qs}`)}`);
+  }
+
+  if (!bookingOpen(flight)) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-16">
+        <EmptyState
+          icon={Clock}
+          title="Booking has closed for this flight"
+          action={<Link href={buildSearchUrl({ from: flight.from, to: flight.to, date: flight.date })} className="btn-primary">See other flights</Link>}
+        >
+          {flight.flightNumber} departs at {flight.departTime}. Online booking closes 30 minutes before departure.
+        </EmptyState>
+      </div>
+    );
+  }
+
+  const travellers = listTravellers(user.id).map(travellerDTO);
+  const autofillIds = autofill ? autofill.split(",").map((s) => s.trim()).filter(Boolean) : [];
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-      <Link href={buildSearchUrl({ from: f.from, to: f.to, date: f.date, pax, cabin: f.cabin })} className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-sky hover:underline">
-        <ArrowLeft className="h-4 w-4" /> Back to results
-      </Link>
-      <div className="card p-6">
-        <div className="flex items-center gap-3">
-          <AirlineLogo code={f.airline} size={44} />
-          <div>
-            <p className="font-semibold">{f.airlineName} · {f.flightNumber}</p>
-            <p className="text-xs text-muted">{prettyDate(f.date, { year: "numeric" })} · {cabinLabel(f.cabin)} · {f.aircraft}</p>
-          </div>
-          <p className="ml-auto text-2xl font-bold text-sunset">{inr(f.price * pax)}</p>
-        </div>
-        <div className="mt-6 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
-          <div>
-            <p className="text-2xl font-bold">{f.departTime}</p>
-            <p className="text-sm">{from.city} ({from.code})</p>
-          </div>
-          <p className="text-center text-xs text-muted">{durationLabel(f.durationMin)}<br />{f.stops ? `via ${f.via}` : "Non-stop"}</p>
-          <div className="text-right">
-            <p className="text-2xl font-bold">{f.arriveTime}{f.dayOffset ? <sup className="text-xs text-coral"> +{f.dayOffset}</sup> : null}</p>
-            <p className="text-sm">{to.city} ({to.code})</p>
-          </div>
-        </div>
-      </div>
-      <div className="mt-4 flex items-center gap-3 rounded-2xl border border-dashed border-line bg-surface px-5 py-4 text-sm text-muted">
-        <Hammer className="h-5 w-5 text-sunset" />
-        Passenger details, autofill, seat selection and wallet checkout are coming next.
-      </div>
-    </div>
+    <BookingClient
+      flight={flight}
+      pax={pax}
+      international={isInternational(flight)}
+      travellers={travellers}
+      autofillIds={autofillIds}
+    />
   );
 }

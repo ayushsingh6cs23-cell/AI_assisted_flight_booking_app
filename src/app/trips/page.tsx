@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
-import { Briefcase } from "lucide-react";
-import { ComingSoon } from "@/components/ui/ComingSoon";
+import { TripsClient } from "@/components/trips/TripsClient";
 
 export const metadata: Metadata = { title: "My trips" };
 
-export default function Page() {
-  return <ComingSoon icon={Briefcase} title="My trips is on its way" text="Your bookings, e-tickets and boarding passes with QR codes will appear here." />;
+export default function TripsPage() {
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+      <h1 className="text-2xl font-bold">My trips</h1>
+      <p className="mb-6 mt-1 text-sm text-muted">Boarding passes, cancellations and refunds, all in one place.</p>
+      <TripsClient />
+    </div>
+  );
 }
