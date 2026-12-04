@@ -44,8 +44,21 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial session load
     refresh();
     const onWallet = () => void refresh();
-    window.addEventListener(WALLET_EVENT, onWallet);
-    return () => window.removeEventListener(WALLET_EVENT, onWallet);
+    // keep the navbar balance chip in sync: same-tab events, other tabs, and returning to the tab
+    const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("skymate-wallet") : null;
+    const onLocal = () => {
+      void refresh();
+      channel?.postMessage("changed");
+    };
+    if (channel) channel.onmessage = onWallet;
+    const onVisible = () => document.visibilityState === "visible" && void refresh();
+    window.addEventListener(WALLET_EVENT, onLocal);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener(WALLET_EVENT, onLocal);
+      document.removeEventListener("visibilitychange", onVisible);
+      channel?.close();
+    };
   }, [refresh]);
 
   return <Ctx.Provider value={{ user, loading, refresh, setUser }}>{children}</Ctx.Provider>;

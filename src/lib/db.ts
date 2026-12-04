@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
-import { SCHEMA_SQL, seedDatabase } from "./seed";
+import { SCHEMA_SQL, WALLET_TABLE_SQL, seedDatabase } from "./seed";
 
 /**
  * SQLite via Node's built-in `node:sqlite` (Node 22.13+ / 24): no native
@@ -23,7 +23,35 @@ export function openDatabase(file: string) {
   const db = new DatabaseSync(file);
   db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;");
   db.exec(SCHEMA_SQL);
+  migrate(db);
   return db;
+}
+
+/**
+ * SQLite can't ALTER a CHECK constraint, so when wallet_transactions was
+ * created before CASHBACK_REVERSAL existed, rebuild it and copy the rows.
+ */
+function migrate(db: DatabaseSync) {
+  const row = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'wallet_transactions'").get() as { sql: string } | undefined;
+  if (!row || row.sql.includes("CASHBACK_REVERSAL")) return;
+  db.exec("PRAGMA foreign_keys = OFF");
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.exec(`
+      DROP INDEX IF EXISTS idx_wallet_user;
+      ALTER TABLE wallet_transactions RENAME TO wallet_transactions_v1;
+      ${WALLET_TABLE_SQL}
+      INSERT INTO wallet_transactions (id, user_id, type, amount, balance_after, booking_id, method, note, reference, created_at)
+        SELECT id, user_id, type, amount, balance_after, booking_id, method, note, reference, created_at FROM wallet_transactions_v1;
+      DROP TABLE wallet_transactions_v1;
+    `);
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  } finally {
+    db.exec("PRAGMA foreign_keys = ON");
+  }
 }
 
 function open() {
@@ -33,8 +61,12 @@ function open() {
   return db;
 }
 
+let migratedThisModule = false;
+
 export function getDb() {
   if (!globalThis.__skymateDb) globalThis.__skymateDb = open();
+  else if (!migratedThisModule) migrate(globalThis.__skymateDb); // dev hot-reload reuses the open DB
+  migratedThisModule = true;
   return globalThis.__skymateDb;
 }
 
@@ -96,7 +128,7 @@ export type BookingRow = {
 export type WalletTxnRow = {
   id: string;
   user_id: string;
-  type: "CREDIT" | "DEBIT" | "REFUND" | "CASHBACK";
+  type: "CREDIT" | "DEBIT" | "REFUND" | "CASHBACK" | "CASHBACK_REVERSAL";
   amount: number;
   balance_after: number;
   booking_id: string | null;

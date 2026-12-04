@@ -62,7 +62,7 @@ The demo is ~10 hours after the start, with about 4 hours of build time. Priorit
 ## Implementation notes (kept up to date)
 @AGENTS.md (Next.js 16.5: read node_modules/next/dist/docs before using unfamiliar APIs)
 
-Status: PHASE 1 DONE. PHASE 2 DONE (booking, autofill, wallet payment, trips and boarding pass, cancel and refund).
+Status: PHASE 1 DONE. PHASE 2 DONE (booking, autofill, wallet payment, trips and boarding pass, cancel and refund). PHASE 3 DONE (wallet page, ledger, spend chart, cashback reversal).
 
 Decisions that differ from the brief (and why):
 - **DB = Node's built-in `node:sqlite`**, not Prisma or better-sqlite3. Prisma's install hung for more than 10 minutes, and better-sqlite3 crashed Turbopack on Windows ("failed to create junction point"). `node:sqlite` needs no native module, and every machine with Node 24 can run it. It logs an ExperimentalWarning, which is harmless.
@@ -82,7 +82,7 @@ Key modules:
 - Money is stored as integer rupees. Wallet balance is `users.wallet_balance`; each wallet_transactions row stores balance_after and an optional booking_id.
 - Client session: `SessionProvider`/`useSession()`. After any wallet change, dispatch `window.dispatchEvent(new Event(WALLET_EVENT))` so the navbar balance chip refreshes.
 - APIs: /api/auth/{login,signup,logout,me}, /api/flights/search, /api/flights/[id], /api/airports.
-- Placeholders (ComingSoon) remain for /track, /wallet and /profile.
+- Placeholders (ComingSoon) remain for /track and /profile.
 
 Phase 2 modules:
 - `src/lib/autofill.ts` (client): **the agent's form-filling API**. `fillBookingForm({travellerIndex, fields, contact?, travellerId?, speedMs?})` returns Promise<{ok, filled, reason?}>. Also `fillFromTraveller(i, savedTraveller, {withContact})`, `travellerToFields`, `cancelAutofill`, `isBookingFormOpen()` and the hook `useAutofillStore()` → {filling, activeKey, fill, cancel}. Requests made before the form mounts are queued for 20s. The form registers itself with `registerBookingForm(adapter)`. Field DOM ids come from `passengerFieldId(i, f)`/`contactFieldId(f)`. Hidden fields (passport on domestic flights) are skipped.
@@ -93,3 +93,12 @@ Phase 2 modules:
 - UI: `components/booking/BookingClient.tsx` (form, seat map, price summary, pay, success overlay → /trips/[pnr]?new=1), `components/wallet/AddMoneyDialog.tsx` (mock gateway, reusable on the wallet page), `components/trips/*` (TripsClient tabs, TicketClient, BoardingPass with QR via `qrcode`). "Download" uses window.print(), and the print CSS in globals.css hides .no-print, header and footer.
 - Testing tip: run a second server with `DATABASE_PATH=data/test.db` so HTTP tests don't touch the demo DB that `npm run dev` is using.
 - Build check: run `npm run build` from PowerShell (the Bash sandbox can't create the junctions Turbopack needs).
+
+Phase 3 (wallet):
+- New txn type **CASHBACK_REVERSAL** (an outflow; `isOutflow(type)` in seed.ts). On cancel, `cancelBooking` posts the full REFUND, then reverses the booking's net cashback: min(earned − already reversed, balance), so the wallet never goes negative. Both rows are linked to the same booking, in the same transaction. The API returns {refund, cashbackReversed, balance}.
+- Schema migration in db.ts `migrate()`: if wallet_transactions' CHECK lacks CASHBACK_REVERSAL, the table is rebuilt (rename → create → copy → drop). It runs on open and once per module load, so a hot-reloaded dev server is fixed too. `WALLET_TABLE_SQL`/`WALLET_TXN_TYPES` live in seed.ts.
+- Seed: 3 bookings (CANCELLED BOM→GOI about 80 days ago with refund + reversal; COMPLETED BLR→DEL; upcoming DEL→GOI for 2 pax) and 12 ledger rows across about 4 months (UPI and card top-ups). The UPI top-up 12 days ago is the balancing entry, so the balance ends at exactly ₹10,000. `npm run db:reset` reproduces it.
+- GET /api/wallet → `walletSummary()`: balance, totals {added, spent, refunded, cashbackEarned, cashbackReversed, cashbackNet, netSpent}, monthly (last 6 months, spent vs refunded) and transactions (each with booking {pnr, from, to, flightNumber, status} via LEFT JOIN).
+- UI: `components/wallet/WalletClient.tsx` (balance card, quick +₹500/1000/5000 chips, stats, ledger filters All/Added/Spent/Refunds/Cashback, PNR chips → /trips/[pnr]); `SpendChart.tsx` (plain SVG, coral = spent, sky = refunded; palette validated with the dataviz script; hover tooltip). `AddMoneyDialog` (the one gateway, also used by the booking shortfall box) takes `initialAmount`, shows a UPI QR, formats card fields, has a 1.5s processing step and a tick animation.
+- Ledger colours: CREDIT mint, DEBIT coral, REFUND sky, CASHBACK yellow, CASHBACK_REVERSAL muted yellow with "−".
+- Balance sync: dispatch WALLET_EVENT after any change. SessionProvider re-fetches /api/auth/me and broadcasts to other tabs (BroadcastChannel "skymate-wallet"), and also refreshes when the tab becomes visible. WalletClient reloads its ledger on WALLET_EVENT.

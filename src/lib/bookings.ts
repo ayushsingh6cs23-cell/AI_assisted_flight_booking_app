@@ -8,6 +8,7 @@ import { getDb, transaction, type BookingRow, type TravellerRow, type UserRow, t
 import { getFlightById, hashString, type Flight } from "./flights";
 import { getAirport, isDomestic } from "./data/airports";
 import { CASHBACK_RATE, fareBreakdown } from "./pricing";
+import { isOutflow } from "./seed";
 import { newId, newPnr, newTxnRef } from "./ids";
 import { autoAssignSeats, blockedSeats, isValidSeat } from "./seats";
 import { minutesToHHMM, todayISO } from "./format";
@@ -168,7 +169,7 @@ function postTxn(
   const db = getDb();
   const user = db.prepare("SELECT wallet_balance FROM users WHERE id = ?").get(userId) as { wallet_balance: number } | undefined;
   if (!user) throw new ApiError(404, "User not found");
-  const delta = type === "DEBIT" ? -amount : amount;
+  const delta = isOutflow(type) ? -amount : amount;
   const balanceAfter = user.wallet_balance + delta;
   if (balanceAfter < 0) throw new ApiError(402, "Insufficient wallet balance");
   db.prepare("UPDATE users SET wallet_balance = ? WHERE id = ?").run(balanceAfter, userId);
@@ -176,7 +177,7 @@ function postTxn(
   db.prepare(
     `INSERT INTO wallet_transactions (id, user_id, type, amount, balance_after, booking_id, method, note, reference, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
-  ).run(id, userId, type, amount, balanceAfter, opts.bookingId ?? null, opts.method, opts.note, newTxnRef(type === "REFUND" ? "RFD" : type === "CASHBACK" ? "CB" : "TXN"));
+  ).run(id, userId, type, amount, balanceAfter, opts.bookingId ?? null, opts.method, opts.note, newTxnRef(type === "REFUND" ? "RFD" : type.startsWith("CASHBACK") ? "CB" : "TXN"));
   return { id, balanceAfter };
 }
 
@@ -289,12 +290,82 @@ export function cancelBooking(userId: string, pnr: string) {
       throw new ApiError(400, "This flight has already departed and can't be cancelled");
     }
     db.prepare("UPDATE bookings SET status = 'CANCELLED', cancelled_at = datetime('now') WHERE id = ?").run(row.id);
-    // Demo policy: full refund of the amount paid, linked to the same booking
+    // Policy: full refund of the amount paid, then reverse the cashback this
+    // booking earned. Both rows are linked to the same booking, in this same transaction.
     const refund = row.amount;
-    const r = postTxn(userId, "REFUND", refund, { bookingId: row.id, method: "WALLET", note: `Refund for cancelled PNR ${row.pnr} · ${flight.flightNumber}` });
-    return { pnr: row.pnr, refund, balance: r.balanceAfter };
+    let r = postTxn(userId, "REFUND", refund, { bookingId: row.id, method: "WALLET", note: `Refund for cancelled PNR ${row.pnr} · ${flight.flightNumber}` });
+    const sums = db
+      .prepare(
+        `SELECT COALESCE(SUM(CASE WHEN type = 'CASHBACK' THEN amount ELSE 0 END), 0) AS earned,
+                COALESCE(SUM(CASE WHEN type = 'CASHBACK_REVERSAL' THEN amount ELSE 0 END), 0) AS reversed
+         FROM wallet_transactions WHERE booking_id = ?`
+      )
+      .get(row.id) as { earned: number; reversed: number };
+    // never take the wallet below zero: reverse only what is available
+    const cashbackReversed = Math.max(0, Math.min(sums.earned - sums.reversed, r.balanceAfter));
+    if (cashbackReversed > 0) {
+      r = postTxn(userId, "CASHBACK_REVERSAL", cashbackReversed, { bookingId: row.id, method: "SYSTEM", note: `Cashback reversed for cancelled PNR ${row.pnr}` });
+    }
+    return { pnr: row.pnr, refund, cashbackReversed, balance: r.balanceAfter };
   });
 }
+
+// ---------- wallet summary + ledger ----------
+export function walletSummary(userId: string) {
+  const db = getDb();
+  const user = db.prepare("SELECT wallet_balance FROM users WHERE id = ?").get(userId) as { wallet_balance: number } | undefined;
+  if (!user) throw new ApiError(404, "User not found");
+  const rows = db
+    .prepare(
+      `SELECT t.*, b.pnr AS b_pnr, b.status AS b_status, json_extract(b.flight_json, '$.from') AS b_from,
+              json_extract(b.flight_json, '$.to') AS b_to, json_extract(b.flight_json, '$.flightNumber') AS b_flight
+       FROM wallet_transactions t LEFT JOIN bookings b ON b.id = t.booking_id
+       WHERE t.user_id = ? ORDER BY t.created_at DESC, t.rowid DESC`
+    )
+    .all(userId) as unknown as Array<WalletTxnRow & { b_pnr: string | null; b_status: string | null; b_from: string | null; b_to: string | null; b_flight: string | null }>;
+
+  const sum = (type: string) => rows.filter((r) => r.type === type).reduce((a, r) => a + r.amount, 0);
+  const totals = {
+    added: sum("CREDIT"),
+    spent: sum("DEBIT"),
+    refunded: sum("REFUND"),
+    cashbackEarned: sum("CASHBACK"),
+    cashbackReversed: sum("CASHBACK_REVERSAL"),
+  };
+
+  // last 6 calendar months (local), spent vs refunded
+  const now = new Date();
+  const months = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1);
+    return { key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, label: d.toLocaleDateString("en-IN", { month: "short" }), spent: 0, refunded: 0 };
+  });
+  for (const r of rows) {
+    const d = new Date(r.created_at.replace(" ", "T") + "Z");
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const m = months.find((x) => x.key === key);
+    if (!m) continue;
+    if (r.type === "DEBIT") m.spent += r.amount;
+    if (r.type === "REFUND") m.refunded += r.amount;
+  }
+
+  return {
+    balance: user.wallet_balance,
+    totals: { ...totals, cashbackNet: totals.cashbackEarned - totals.cashbackReversed, netSpent: totals.spent - totals.refunded },
+    monthly: months,
+    transactions: rows.map((r) => ({
+      id: r.id,
+      type: r.type,
+      amount: r.amount,
+      balanceAfter: r.balance_after,
+      method: r.method,
+      note: r.note,
+      reference: r.reference,
+      createdAt: r.created_at,
+      booking: r.b_pnr ? { pnr: r.b_pnr, from: r.b_from, to: r.b_to, flightNumber: r.b_flight, status: r.b_status } : null,
+    })),
+  };
+}
+export type WalletSummary = ReturnType<typeof walletSummary>;
 
 export function apiErrorResponse(e: unknown) {
   if (e instanceof ApiError) return Response.json({ error: e.message, ...e.extra }, { status: e.status });

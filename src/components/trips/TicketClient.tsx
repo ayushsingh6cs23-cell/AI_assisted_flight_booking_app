@@ -18,6 +18,7 @@ import {
   Navigation,
   RotateCcw,
   SearchX,
+  Undo2,
   XCircle,
 } from "lucide-react";
 import type { BookingDTO } from "@/lib/bookings";
@@ -29,9 +30,10 @@ import { STATUS_CHIP } from "./TripsClient";
 
 const TXN_STYLE = {
   DEBIT: { label: "Paid from wallet", icon: ArrowUpRight, cls: "text-coral", sign: "−" },
-  CASHBACK: { label: "Cashback", icon: Gift, cls: "text-mint", sign: "+" },
-  REFUND: { label: "Refund to wallet", icon: RotateCcw, cls: "text-mint", sign: "+" },
+  CASHBACK: { label: "Cashback", icon: Gift, cls: "text-[#9a6a00]", sign: "+" },
+  REFUND: { label: "Refund to wallet", icon: RotateCcw, cls: "text-sky", sign: "+" },
   CREDIT: { label: "Added money", icon: ArrowDownLeft, cls: "text-mint", sign: "+" },
+  CASHBACK_REVERSAL: { label: "Cashback reversed", icon: Undo2, cls: "text-[#b49a55]", sign: "−" },
 } as const;
 
 export function TicketClient({ pnr, justBooked }: { pnr: string; justBooked: boolean }) {
@@ -59,7 +61,9 @@ export function TicketClient({ pnr, justBooked }: { pnr: string; justBooked: boo
       const r = await fetch(`/api/bookings/${pnr}/cancel`, { method: "POST" });
       const d = await r.json();
       if (!r.ok) return toast.error(d.error ?? "Couldn't cancel this booking");
-      toast.success(`Booking cancelled. ${inr(d.refund)} refunded to your wallet`, { description: `New balance ${inr(d.balance)}` });
+      toast.success(`Booking cancelled. ${inr(d.refund)} refunded to your wallet`, {
+        description: `${d.cashbackReversed ? `${inr(d.cashbackReversed)} cashback reversed · ` : ""}New balance ${inr(d.balance)}`,
+      });
       window.dispatchEvent(new Event(WALLET_EVENT));
       setConfirmCancel(false);
       await load();
@@ -90,6 +94,7 @@ export function TicketClient({ pnr, justBooked }: { pnr: string; justBooked: boo
   }
 
   const chip = STATUS_CHIP[b.status];
+  const cashbackEarned = b.transactions.reduce((a, t) => a + (t.type === "CASHBACK" ? t.amount : t.type === "CASHBACK_REVERSAL" ? -t.amount : 0), 0);
 
   return (
     <div>
@@ -201,7 +206,7 @@ export function TicketClient({ pnr, justBooked }: { pnr: string; justBooked: boo
               </span>
               <h2 className="mt-4 text-lg font-bold">Cancel PNR {b.pnr}?</h2>
               <p className="mt-1 text-sm text-muted">
-                {b.flight.flightNumber} · {b.flight.from} → {b.flight.to}. The full {inr(b.amount)} goes back to your SkyMate wallet instantly.
+                {b.flight.flightNumber} · {b.flight.from} → {b.flight.to}. The full {inr(b.amount)} goes back to your SkyMate wallet instantly{cashbackEarned > 0 ? `, and the ${inr(cashbackEarned)} cashback from this booking is reversed` : ""}.
               </p>
               <div className="mt-6 grid grid-cols-2 gap-2">
                 <button onClick={() => setConfirmCancel(false)} disabled={cancelling} className="btn-ghost">Keep booking</button>
