@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import clsx from "clsx";
 import { toast } from "sonner";
-import { Briefcase, LogOut, Menu, Navigation, Search, User, Wallet, X } from "lucide-react";
+import { Briefcase, Info, LogOut, Menu, Navigation, Search, User, Wallet, X } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
 import { useSession } from "@/components/providers/SessionProvider";
 import { inr } from "@/lib/format";
@@ -14,6 +14,7 @@ const LINKS = [
   { href: "/", label: "Search", icon: Search, match: (p: string) => p === "/" || p.startsWith("/search") || p.startsWith("/book") },
   { href: "/trips", label: "Trips", icon: Briefcase, match: (p: string) => p.startsWith("/trips") },
   { href: "/track", label: "Track", icon: Navigation, match: (p: string) => p.startsWith("/track") },
+  { href: "/about", label: "About", icon: Info, match: (p: string) => p.startsWith("/about") },
 ];
 
 export function Navbar() {

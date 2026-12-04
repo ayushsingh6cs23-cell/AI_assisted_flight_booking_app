@@ -159,8 +159,15 @@ input[type="radio"] {
 
 /* subtle page-enter: short and transform-only, never delays interaction */
 @keyframes page-enter {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 .page-enter { animation: page-enter 0.28s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .page-enter { animation: none; } }
+
+/* one consistent keyboard focus ring across links, buttons and switches */
+:where(a, button, [role="switch"], [role="tab"], summary):focus-visible {
+  outline: 2px solid #0770e3;
+  outline-offset: 2px;
+  border-radius: 10px;
+}

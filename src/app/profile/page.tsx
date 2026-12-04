@@ -24,7 +24,7 @@ export default async function ProfilePage() {
   }
   const travellers = listTravellers(user.id).map(travellerDTO);
   return (
-    <div className="page-enter mx-auto max-w-4xl px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
       <div className="flex items-center gap-4">
         <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-navy text-xl font-bold text-white">{user.name[0]}</span>
         <div className="min-w-0">

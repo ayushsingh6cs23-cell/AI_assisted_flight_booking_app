@@ -4,6 +4,7 @@ import { PhotoBackdrop } from "@/components/ui/PhotoBackdrop";
 import { SearchWidget } from "@/components/search/SearchWidget";
 import { AiPromptBar } from "@/components/search/AiPromptBar";
 import { PopularRoutes } from "@/components/search/PopularRoutes";
+import { AirlineStrip, HeroDecoration, HowItWorks } from "@/components/landing/LandingSections";
 
 const FEATURES = [
   { icon: Bot, title: "AI travel agent", text: "Say “Delhi to Mumbai next Friday morning under ₹6000” and SkyMate searches, picks and books for you.", color: "text-sky bg-sky-50" },
@@ -16,8 +17,9 @@ export default function HomePage() {
   return (
     <>
       {/* Hero */}
-      <PhotoBackdrop image="hero.jpg" className="relative">
-        <div className="mx-auto max-w-7xl px-4 pb-28 pt-14 sm:px-6 sm:pt-20">
+      <PhotoBackdrop image="hero.jpg" className="relative overflow-hidden">
+        <HeroDecoration />
+        <div className="relative mx-auto max-w-7xl px-4 pb-28 pt-14 sm:px-6 sm:pt-20">
           <div className="max-w-3xl">
             <span className="chip bg-white/10 text-white ring-1 ring-white/20">
               <Sparkles className="h-3.5 w-3.5 text-sunshine" /> AI-assisted flight booking
@@ -48,8 +50,12 @@ export default function HomePage() {
         </div>
       </section>
 
+      <AirlineStrip />
+
+      <HowItWorks />
+
       {/* Popular routes */}
-      <section className="mx-auto mt-16 max-w-7xl px-4 sm:px-6">
+      <section className="mx-auto mt-20 max-w-7xl px-4 sm:px-6">
         <div className="mb-6 flex items-end justify-between gap-4">
           <div>
             <h2 className="text-xl font-bold sm:text-2xl">Popular routes</h2>
