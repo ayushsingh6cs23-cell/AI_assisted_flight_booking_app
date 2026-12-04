@@ -1,0 +1,86 @@
+# SkyMate: AI-assisted flight booking web app (college major project)
+
+The demo is ~10 hours after the start, with about 4 hours of build time. Prioritise WORKING features over perfection. Never leave the app in a broken state: after every major step, run the dev build and fix the errors.
+
+## Core features (priority order — these MUST work)
+1. AI AGENT: a chat assistant that can search flights, pick one, AUTO-FILL the booking form, pay from the wallet and track flights, all from natural language. Example: "Book me a flight Delhi to Mumbai next Friday morning under ₹6000".
+2. DATA FILLING: the agent (and a "Autofill from profile" button) fills passenger forms with a visible typing animation, field by field.
+3. WALLET: balance, add money (mock UPI/card gateway), pay for bookings, refund on cancel, and a transaction ledger where every transaction is mapped to its booking PNR.
+4. TRACKING: enter a PNR or flight number to see a live map with the plane moving along a curved route, a progress bar, status and ETA.
+5. Flight search, results, booking, My Trips, and an e-ticket/boarding pass with a QR code.
+
+## Tech stack (keep it simple and local; no paid services)
+- Next.js (App Router) + TypeScript + Tailwind CSS
+- SQLite via Prisma. If Prisma setup fights you for more than 10 minutes, switch to better-sqlite3 + simple SQL. Do not burn time here.
+- Auth: simple email/password (bcrypt + signed httpOnly JWT cookie). Seed a demo user: demo@skymate.app / demo123
+- Map: react-leaflet + OpenStreetMap tiles (load with dynamic import, ssr:false)
+- QR: the `qrcode` package
+- Icons: lucide-react. Animations: framer-motion (subtle only)
+- AI: Google Gemini via the official @google/genai SDK with function calling. Read GEMINI_API_KEY and GEMINI_MODEL (default: a current Gemini Flash model) from .env.local. Check the installed SDK's actual API before writing code.
+- AI FALLBACK: if there is no API key or the call fails, use a rule-based intent parser (regex + keyword matching for cities, dates like "tomorrow/next friday", budget, time of day). It must call the SAME tools, so the demo always works offline.
+
+## Design system
+- Font: IBM Plex Mono everywhere (next/font/google), weights 400/500/600/700
+- Style: clean, modern, minimal. Lots of whitespace, 12–16px radius cards, soft shadows, thin 1px borders
+- Palette (inspired by Skyscanner, Kayak, Booking.com, Google Flights, MakeMyTrip):
+  - Primary deep navy: #05203C (headers, text, dark sections)
+  - Sky blue: #0770E3 (primary buttons, links, active states)
+  - Sunset orange: #FF690F (CTAs like "Book now", price highlights)
+  - Sunshine yellow: #FEBB02 (badges: "Cheapest", "Fastest", wallet cashback)
+  - Mint teal: #00A698 (success, on-time, landed)
+  - Coral red: #E5484D (delays, errors)
+  - Background: #F7F8FA, surface: #FFFFFF, border: #E6E8EC, muted text: #68707D
+- Add the palette as Tailwind theme colors
+- Images: use /public/images/hero.jpg, terminal.jpg, runway.jpg with a navy gradient overlay. If a file is missing, fall back to a navy→sky-blue gradient so nothing ever looks broken.
+- Currency: INR (₹), Indian number formatting (en-IN)
+
+## Data
+- Airports: ~25 Indian airports (DEL, BOM, BLR, MAA, CCU, HYD, GOI, COK, AMD, PNQ, JAI, LKO, GAU, IXC, TRV, VNS, PAT, BBI, SXR, IXB, NAG, IDR, ATQ, CJB, VTZ) + ~10 international (DXB, SIN, BKK, LHR, JFK, DOH, KUL, CDG, FRA, NRT), each with IATA code, city, airport name and lat/lng
+- Airlines: IndiGo, Air India, Akasa Air, SpiceJet, Air India Express, plus Emirates, Singapore Airlines and Qatar Airways for international routes. Each gets a brand colour and a simple circular logo badge with initials (no real logos).
+- Flights: a DETERMINISTIC seeded generator. Same route + date gives the same results every time, with 8–15 flights per search. Duration from haversine distance at ~750 km/h + 30 min. Price from distance × airline factor × time-of-day factor, plus random variance. Include non-stop and 1-stop options, flight numbers like "6E 2134", and seats left.
+
+## Pages
+- / : hero with image, a big search widget (from, to, date, passengers, cabin), and a big AI prompt bar ("Ask SkyMate: 'Goa this weekend under ₹5000'"), plus popular routes cards
+- /search : results with filters (price slider, stops, airlines, departure time buckets) and sort (cheapest/fastest/earliest). Badges: Cheapest, Fastest, Best.
+- /book/[flightId] : passenger form, "Autofill from profile" button, simple seat map, price breakdown, pay with wallet
+- /trips : my bookings. Each booking opens an e-ticket / boarding pass with a QR code and a cancel button.
+- /track : search by PNR or flight number and show the live map
+- /wallet : balance card, add money, transaction ledger
+- /profile : saved travellers (name, DOB, gender, phone, email, passport optional). This is the data the agent autofills from.
+- Floating AI agent button (bottom-right) on EVERY page that opens a side chat panel
+
+## Rules
+- Mobile responsive
+- Loading skeletons, empty states and toast notifications
+- Commit to git after each phase
+- At the end of each phase, give a short "how to test this" list
+
+## Phases
+- PHASE 1: git + Next.js + Tailwind + font + palette + folders; DB schema (User, Traveller, Booking, WalletTransaction); seed (demo user, ₹10,000 wallet, 2 travellers, 2 past bookings); airports/airlines + flight generator + GET /api/flights/search; auth + navbar; landing + search results page.
+- Later phases: booking + autofill, wallet, trips/e-ticket, tracking, AI agent.
+
+## Implementation notes (kept up to date)
+@AGENTS.md (Next.js 16.5: read node_modules/next/dist/docs before using unfamiliar APIs)
+
+Status: PHASE 1 DONE.
+
+Decisions that differ from the brief (and why):
+- **DB = Node's built-in `node:sqlite`**, not Prisma or better-sqlite3. Prisma's install hung for more than 10 minutes, and better-sqlite3 crashed Turbopack on Windows ("failed to create junction point"). `node:sqlite` needs no native module, and every machine with Node 24 can run it. It logs an ExperimentalWarning, which is harmless.
+  - `src/lib/db.ts`: `getDb()` singleton, `transaction(db, fn)`, row types. The DB is auto-created and auto-seeded at `data/skymate.db` (gitignored).
+  - `npm run db:reset` wipes and reseeds (stop the dev server first on Windows).
+- `cacheComponents: false` in next.config.ts, so pages using cookies are plain dynamic routes.
+- Tailwind v4: tokens live in `@theme` in `src/app/globals.css`. Reusable classes are `@utility` (card, btn-primary, btn-cta, btn-ghost, input, label, chip), not `@layer components`.
+- Next 16: `params`/`searchParams`/`cookies()` are async. Use the global `PageProps<"/route">`/`RouteContext<...>` types (run `npx next typegen` if tsc can't find them). Middleware is now `proxy.ts` (none yet).
+- Never import a function from a "use client" file into a server component. Shared helpers go in `src/lib` (e.g. `buildSearchUrl` in `src/lib/urls.ts`).
+
+Key modules:
+- `src/lib/data/airports.ts`, `airlines.ts`: static data, `haversineKm`, `searchAirports`.
+- `src/lib/flights.ts`: deterministic generator. Flight id = `FROM-TO-YYYYMMDD-<E|P|B|F>-<index>`; `getFlightById(id)` regenerates the flight statelessly. Also `computeBadges`, `priceCalendar`, `findFlightByNumber`.
+- `src/lib/intent.ts`: rule-based parser (cities, dates, budget, time of day, pax, cabin, non-stop, sort). The landing AI bar uses it now; it becomes the agent's offline fallback later.
+- `src/lib/auth.ts`: jose HS256 JWT in the httpOnly cookie `skymate_session`. Use `getSessionUser()`/`getSessionUserRow()` in route handlers. JWT_SECRET is read from env (with a dev fallback).
+- `src/lib/seed.ts`: schema SQL plus demo seed (Aarav Sharma, ₹10,000 wallet, 2 travellers, 1 COMPLETED + 1 upcoming CONFIRMED booking, and a 5-row ledger ending at exactly ₹10,000). `fareBreakdown()` = base + 12% taxes + ₹199/pax fee.
+- Money is stored as integer rupees. Wallet balance is `users.wallet_balance`; each wallet_transactions row stores balance_after and an optional booking_id.
+- Client session: `SessionProvider`/`useSession()`. After any wallet change, dispatch `window.dispatchEvent(new Event(WALLET_EVENT))` so the navbar balance chip refreshes.
+- APIs: /api/auth/{login,signup,logout,me}, /api/flights/search, /api/flights/[id], /api/airports.
+- Placeholders (ComingSoon) exist for /trips, /track, /wallet, /profile. /book/[flightId] shows the flight summary only.
+- Build check: run `npm run build` from PowerShell (the Bash sandbox can't create the junctions Turbopack needs).

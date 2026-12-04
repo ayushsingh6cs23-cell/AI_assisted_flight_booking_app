@@ -1,0 +1,94 @@
+@import "tailwindcss";
+
+/* SkyMate design tokens: usable as bg-navy, text-sky, border-line, etc. */
+@theme {
+  --color-navy: #05203c;
+  --color-navy-700: #0b3260;
+  --color-sky: #0770e3;
+  --color-sky-600: #0560c4;
+  --color-sky-50: #eaf3fd;
+  --color-sunset: #ff690f;
+  --color-sunset-600: #e85a05;
+  --color-sunset-50: #fff1e8;
+  --color-sunshine: #febb02;
+  --color-sunshine-50: #fff7dc;
+  --color-mint: #00a698;
+  --color-mint-50: #e3f6f4;
+  --color-coral: #e5484d;
+  --color-coral-50: #fdecec;
+  --color-canvas: #f7f8fa;
+  --color-surface: #ffffff;
+  --color-line: #e6e8ec;
+  --color-muted: #68707d;
+
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --font-sans: var(--font-plex-mono), ui-monospace, monospace;
+
+  --shadow-soft: 0 1px 2px rgb(5 32 60 / 0.04), 0 4px 16px rgb(5 32 60 / 0.06);
+  --shadow-lift: 0 2px 4px rgb(5 32 60 / 0.06), 0 12px 32px rgb(5 32 60 / 0.12);
+}
+
+html,
+body {
+  background: var(--color-canvas);
+  color: var(--color-navy);
+}
+
+body {
+  font-family: var(--font-mono);
+}
+
+/* Reusable building blocks */
+@utility card {
+  @apply rounded-2xl border border-line bg-surface shadow-soft;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+}
+@utility btn-primary {
+  @apply btn bg-sky text-white hover:bg-sky-600;
+}
+@utility btn-cta {
+  @apply btn bg-sunset text-white hover:bg-sunset-600;
+}
+@utility btn-ghost {
+  @apply btn border border-line bg-surface text-navy hover:bg-canvas;
+}
+@utility input {
+  @apply w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm text-navy outline-none transition placeholder:text-muted/70 focus:border-sky focus:ring-2 focus:ring-sky/20;
+}
+@utility label {
+  @apply mb-1 block text-[11px] font-semibold uppercase tracking-wider text-muted;
+}
+@utility chip {
+  @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold;
+}
+
+/* Skeleton shimmer */
+.skeleton {
+  background: linear-gradient(90deg, #eef0f3 0%, #f7f8fa 40%, #eef0f3 80%);
+  background-size: 200% 100%;
+  animation: shimmer 1.3s linear infinite;
+  border-radius: 10px;
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Photo backdrop: navy overlay over a photo; if the photo is missing the
+   navy -> sky gradient underneath shows instead, so nothing looks broken. */
+.photo-backdrop {
+  background-color: var(--color-navy);
+  background-size: cover;
+  background-position: center;
+}
+
+input[type="range"] {
+  accent-color: var(--color-sky);
+}
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--color-sky);
+}
