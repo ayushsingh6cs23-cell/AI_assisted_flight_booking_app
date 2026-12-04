@@ -56,7 +56,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           <Zap className="h-5 w-5 shrink-0 text-sunset" />
           <span>
             <span className="block text-sm font-semibold">Use the demo account</span>
-            <span className="block text-xs text-muted">demo@skymate.app · demo123 · ₹10,000 wallet</span>
+            <span className="block text-xs text-muted">demo@skymate.app · demo123 · ₹25,000 wallet</span>
           </span>
         </button>
       )}

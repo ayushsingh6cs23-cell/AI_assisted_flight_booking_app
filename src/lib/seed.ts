@@ -124,9 +124,9 @@ export function seedDatabase(db: DatabaseSync) {
   const cb = (b: typeof booking1) => b.fare.cashback;
   const route = (b: typeof booking1) => `${b.flight.from} → ${b.flight.to}`;
 
-  // Ledger: three months of activity that lands on ~₹10,000.
+  // Ledger: three months of activity that lands on exactly ₹25,000 (enough for two live demo bookings).
   // The UPI top-up 12 days ago is the balancing entry.
-  const TARGET = 10000;
+  const TARGET = 25000;
   const balancing = Math.max(1000, TARGET - (15000 + 5000 + 2000) + fare1.total - cb(booking1) + fare2.total - cb(booking2));
   type L = { type: string; amount: number; booking: typeof booking1 | null; method: string; note: string; at: string };
   const ledger: L[] = [

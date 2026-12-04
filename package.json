@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "db:reset": "tsx scripts/reset-db.ts"
+    "db:reset": "tsx scripts/reset-db.ts",
+    "demo": "npm run db:reset && next build && next start"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",

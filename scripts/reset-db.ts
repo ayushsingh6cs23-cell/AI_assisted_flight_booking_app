@@ -8,8 +8,17 @@ import { openDatabase } from "../src/lib/db";
 import { seedDatabase, DEMO_EMAIL, DEMO_PASSWORD } from "../src/lib/seed";
 
 const dbPath = process.env.DATABASE_PATH ?? path.join(process.cwd(), "data", "skymate.db");
-for (const suffix of ["", "-wal", "-shm"]) {
-  if (fs.existsSync(dbPath + suffix)) fs.rmSync(dbPath + suffix);
+try {
+  for (const suffix of ["", "-wal", "-shm"]) {
+    if (fs.existsSync(dbPath + suffix)) fs.rmSync(dbPath + suffix);
+  }
+} catch (e) {
+  const code = (e as NodeJS.ErrnoException).code;
+  if (code === "EPERM" || code === "EBUSY") {
+    console.error("\n✖ The database is in use. Stop `npm run dev` / `npm start` (Ctrl+C) and run this again.\n");
+    process.exit(1);
+  }
+  throw e;
 }
 
 const db = openDatabase(dbPath);
