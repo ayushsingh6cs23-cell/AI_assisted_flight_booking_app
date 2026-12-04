@@ -62,7 +62,7 @@ The demo is ~10 hours after the start, with about 4 hours of build time. Priorit
 ## Implementation notes (kept up to date)
 @AGENTS.md (Next.js 16.5: read node_modules/next/dist/docs before using unfamiliar APIs)
 
-Status: PHASE 1 DONE. PHASE 2 DONE (booking, autofill, wallet payment, trips and boarding pass, cancel and refund). PHASE 3 DONE (wallet page, ledger, spend chart, cashback reversal). PHASE 4 DONE (tracking). PHASE 5 DONE (AI agent).
+Status: PHASE 1 DONE. PHASE 2 DONE (booking, autofill, wallet payment, trips and boarding pass, cancel and refund). PHASE 3 DONE (wallet page, ledger, spend chart, cashback reversal). PHASE 4 DONE (tracking). PHASE 5 DONE (AI agent). PHASE 6 DONE (polish + demo prep).
 
 Decisions that differ from the brief (and why):
 - **DB = Node's built-in `node:sqlite`**, not Prisma or better-sqlite3. Prisma's install hung for more than 10 minutes, and better-sqlite3 crashed Turbopack on Windows ("failed to create junction point"). `node:sqlite` needs no native module, and every machine with Node 24 can run it. It logs an ExperimentalWarning, which is harmless.
@@ -82,7 +82,6 @@ Key modules:
 - Money is stored as integer rupees. Wallet balance is `users.wallet_balance`; each wallet_transactions row stores balance_after and an optional booking_id.
 - Client session: `SessionProvider`/`useSession()`. After any wallet change, dispatch `window.dispatchEvent(new Event(WALLET_EVENT))` so the navbar balance chip refreshes.
 - APIs: /api/auth/{login,signup,logout,me}, /api/flights/search, /api/flights/[id], /api/airports.
-- Placeholder (ComingSoon) remains for /profile.
 
 Phase 2 modules:
 - `src/lib/autofill.ts` (client): **the agent's form-filling API**. `fillBookingForm({travellerIndex, fields, contact?, travellerId?, speedMs?})` returns Promise<{ok, filled, reason?}>. Also `fillFromTraveller(i, savedTraveller, {withContact})`, `travellerToFields`, `cancelAutofill`, `isBookingFormOpen()` and the hook `useAutofillStore()` → {filling, activeKey, fill, cancel}. Requests made before the form mounts are queued for 20s. The form registers itself with `registerBookingForm(adapter)`. Field DOM ids come from `passengerFieldId(i, f)`/`contactFieldId(f)`. Hidden fields (passport on domestic flights) are skipped.
@@ -118,3 +117,11 @@ Phase 5 (AI agent):
 - POST /api/agent {message, history, state} (401 when logged out; state is sanitised).
 - UI: `components/agent/agentStore.ts` (sessionStorage "skymate-agent-v1", `openAgent(prompt?)`, `sendAgentMessage`, markCard, pushAssistant), `AgentPanel.tsx` (mounted in the root layout; FAB + 400px panel, full-screen on mobile; executes actions; brain badge; AddMoneyDialog), `AgentCards.tsx` (Confirm & Pay builds passengers from saved travellers; 402 → Add Money; success → "Booked!" card, WALLET_EVENT, and on /book/* routes to /trips/[pnr]?new=1). The home AiPromptBar opens the panel; "or just search →" keeps the old direct search.
 - Gemini model verified with the user's key: gemini-3.5-flash-lite.
+
+Phase 6 (polish + demo prep):
+- Demo: `npm run demo` = db:reset → next build → next start (.env.local is loaded in production). The seeded wallet is exactly ₹25,000 (the balancing UPI top-up absorbs the difference). db:reset prints a clear message when the DB is locked by a running server.
+- Layout fixes: the booking grid uses minmax(0,1fr) (no 375px overflow); TrackMap is `isolate z-0` (it was painting over the navbar) with scrollWheelZoom off; at ≥1024px the open chat panel adds `html.agent-open` → body padding-right 400px, so it never covers the Pay button.
+- AddMoneyDialog resets amount/UPI/stage each time it opens (it stays mounted). A paid confirmation card freezes its before/after balance.
+- /profile is a read-only saved-travellers view. /about has the overview, features, SVG architecture, stack and future scope. Branded not-found.tsx and error.tsx (Next 16 prop is `retry`, not reset). template.tsx does an opacity-only page fade (no transform, so fixed dialogs are unaffected). There's a global :focus-visible ring.
+- Landing: HeroDecoration SVG over the gradient (public/images is empty; photos layer on top if added), AirlineStrip, HowItWorks (components/landing/LandingSections.tsx). The footer has links.
+- Docs: README.md (setup/env/scripts), DEMO_SCRIPT.md (5–6 min click-path + troubleshooting).
