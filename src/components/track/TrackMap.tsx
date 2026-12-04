@@ -71,8 +71,8 @@ export default function TrackMap({
   const remaining = useMemo(() => [position, ...points.slice(index + 1)], [points, index, position]);
 
   return (
-    <div className="track-map relative h-full w-full overflow-hidden rounded-2xl">
-      <MapContainer center={position} zoom={4} scrollWheelZoom className="h-full w-full" worldCopyJump attributionControl>
+    <div className="track-map relative isolate z-0 h-full w-full overflow-hidden rounded-2xl">
+      <MapContainer center={position} zoom={4} scrollWheelZoom={false} className="h-full w-full" worldCopyJump attributionControl>
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

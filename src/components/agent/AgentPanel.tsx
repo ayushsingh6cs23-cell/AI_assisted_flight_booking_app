@@ -61,6 +61,11 @@ export function AgentPanel() {
 
   useEffect(() => hydrateAgent(), []);
 
+  // ≥1024px: make room for the panel so it never covers the page (e.g. the Pay button)
+  useEffect(() => {
+    document.documentElement.classList.toggle("agent-open", open && hydrated);
+  }, [open, hydrated]);
+
   // client actions requested by the agent
   useEffect(
     () =>

@@ -100,7 +100,8 @@ function PaymentView({ card, msgId, index, done, onAddMoney }: CardProps<Confirm
   const pathname = usePathname();
   const [paying, setPaying] = useState(false);
   const f = card.flight;
-  const balance = user?.walletBalance ?? card.balance;
+  // once paid, freeze the before/after figures shown at confirmation time
+  const balance = done === "paid" ? card.balance : (user?.walletBalance ?? card.balance);
   const short = Math.max(0, card.fare.total - balance);
 
   async function pay() {

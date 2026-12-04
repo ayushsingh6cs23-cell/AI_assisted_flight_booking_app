@@ -148,3 +148,19 @@ input[type="radio"] {
 .port-label::before {
   display: none;
 }
+
+/* chat panel open on desktop: content makes room instead of hiding under it */
+@media (min-width: 1024px) {
+  html.agent-open body {
+    padding-right: 400px;
+    transition: padding-right 0.25s ease;
+  }
+}
+
+/* subtle page-enter: short and transform-only, never delays interaction */
+@keyframes page-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.page-enter { animation: page-enter 0.28s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .page-enter { animation: none; } }

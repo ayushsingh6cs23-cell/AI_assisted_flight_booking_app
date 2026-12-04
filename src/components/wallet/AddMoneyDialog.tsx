@@ -69,6 +69,18 @@ export function AddMoneyDialog({
   const [qr, setQr] = useState<string | null>(null);
   const [showErrors, setShowErrors] = useState(false);
 
+  // the dialog stays mounted: reset to the requested amount each time it opens
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setAmount(String(initialAmount ?? presets[0] ?? 2000));
+      setStage("form");
+      setShowErrors(false);
+      if (!upi && user) setUpi(`${user.name.split(" ")[0].toLowerCase()}@okaxis`);
+    }
+  }
+
   const value = Math.round(Number(amount) || 0);
   const amountErr = value < 1 ? "Enter an amount" : value > MAX ? `Maximum ${inr(MAX)} per top-up` : null;
   const upiErr = !/^[\w.-]{2,}@[a-z]{2,}$/i.test(upi.trim()) ? "Enter a valid UPI ID, e.g. name@okaxis" : null;
